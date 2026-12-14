@@ -1,0 +1,8 @@
+#import "/book.typ": book-page, cross-link, lean-output, example-file, callout
+#show: book-page.with(title: "3. Interacting with Lean", is-chapter: true)
+
+#metadata(none) <interaction>
+
+Lean is designed for interactive use, rather than as a batch-mode system in which whole files are fed in and then translated to either object code or error messages. Many programming languages designed for interactive use provide a REPL,#footnote[Short for “*R*ead-*E*val-*P*rint *L*oop”, because code is parsed (“read”), evaluated, and the result displayed, with this process repeated as many times as desired.] at which code can be input and tested, along with commands for loading source files, type checking terms, or querying the environment. Lean's interactive features are based on a different paradigm. Rather than a separate command prompt outside of the program, Lean provides commands for accomplishing the same tasks in the context of a source file. By convention, commands that are intended for interactive use rather than as part of a durable code artifact are prefixed with `#`.
+
+Information from Lean commands is available in the _message log_, which accumulates output from the elaborator. Each entry in the message log is associated with a specific source range and has a _severity_. There are three severities: `information` is used for messages that do not indicate a problem, `warning` indicates a potential problem, and `error` indicates a definite problem. For interactive commands, results are typically returned as informational messages that are associated with the command's leading keyword.

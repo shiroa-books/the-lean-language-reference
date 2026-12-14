@@ -1,0 +1,9 @@
+# Intermediate Verso state / temp files
+.verso-state.json
+.verso-tmp/
+
+# Shiroa build output
+dist/
+book/
+
+.DS_Store

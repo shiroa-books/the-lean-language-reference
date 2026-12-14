@@ -1,0 +1,25 @@
+#import "/book.typ": book-page, cross-link, lean-output, example-file, callout
+#show: book-page.with(title: "17.3. Verification Conditions")
+
+#metadata(none) <vcgen-verification-conditions>
+
+The `vcgen` tactic converts a goal that's expressed in terms of weakest preconditions to a set of invariants and verification conditions that, together, suffice to prove the original goal. In particular, Hoare triples are defined in terms of weakest preconditions, so `vcgen` can be used to prove them.
+
+The verification conditions for a goal are generated using the same machinery as `grind`. Generation proceeds as follows:
+
++ The goal is brought into the form of an entailment `P ⊑ R` between assertions. Binders are introduced, Hoare triples are unfolded to `P ⊑ wp e Q E`, and goals of the form `wp e Q E` become `⊤ ⊑ wp e Q E`.
++ The precondition `P` is moved into the local context: a pure assertion `⌜φ⌝` becomes a hypothesis `φ`, an #cross-link("/chapters/17-vcgen-tactic/02-predicate-transformers.typ")[existential] `⨆` becomes a variable, and the arguments of a state predicate become variables.
++ The assertion `R` is recursively decomposed into goals based on its connectives: meets `⊓` are split into one goal per conjunct, the antecedents of `⇨` are moved into the precondition, pure assertions `⌜φ⌝` are transformed into the proposition `φ`, and `⊤` goals are closed immediately.
++ If `R` is `wp e Q E`, then the program `e` is decomposed:
+
+  + A `let`-binding is introduced, becoming a hypothesis.
+  + An application of an auxiliary matching function whose discriminant is a constructor application is reduced; any other conditional or match is split into one goal per branch.
+  + An application of a function is handled by the first applicable specification lemma in priority order. Hypotheses that are Hoare triples also count as specification lemmas. Lean includes specification lemmas for `bind`, `pure`, `ForIn.forIn` and the other functions that result from desugaring `do`-notation. If no specification lemma applies, then `vcgen` reports an error.
+
+    A specification lemma `P' ⊑ wp e' Q' E'` is applied by transitivity of `⊑`: the goal `P ⊑ wp e Q E` follows from `P ⊑ P'` and `wp e' Q' E' ⊑ wp e Q E`. The second entailment holds when `e'` unifies with `e`, `Q' ⊑ Q` and `E' ⊑ E`. In effect, `vcgen` replaces the weakest precondition in the goal by the precondition of the lemma, which gives the new goal `P ⊑ P'`.
+  + The variables in the lemma that occur in the program are instantiated using unification. The universally quantified postcondition of an auto-framing specification becomes `Q`, so `Q' ⊑ Q` holds by reflexivity and no goal for the postcondition remains. Otherwise, the entailments `Q' ⊑ Q` and `E' ⊑ E` become new goals. Assumptions of a type registered with `spec_invariant_type` become invariant goals. The logical variables of the lemma appear as metavariables in all of these new goals.
++ Each new goal is processed again from step 1. For example, the specification lemma `Spec.bind` is auto-framing and has the precondition `wp x (fun a => wp (f a) Q E) E`. For a goal `P ⊑ wp (x >>= f) Q E`, the new goal is `P ⊑ wp x (fun a => wp (f a) Q E) E`. When a specification lemma for `x` applies to this goal, the entailment between the postconditions has `wp (f a) Q E` on the right, so the rest of the program is decomposed in the same way. Before a new goal is processed, its hypotheses are internalized into `grind`'s “whiteboard”, and a goal whose hypotheses are contradictory is dropped.
++ The verification conditions are the remaining goals that cannot be further decomposed by these steps. Before each verification condition is emitted, `vcgen` solves its conjuncts that are either `True` or an equality `e₁ = e₂` where `e₁` and `e₂` can be made definitionally equal by unification.. Solving an equality can assign a metavariable, so some logical variables become assigned: a conjunct `s = ?n` assigns `?n := s`. The unsolved conjuncts remain as the verification condition.
++ The resulting subgoals receive the names `inv1`, `inv2`, … for invariants and `vc1`, `vc2`, … for verification conditions, in the order of generation.
+
+VC generation stops early after `stepLimit` program steps. An `until` clause stops VC generation at the first program that matches the given pattern. A `with` clause runs the given `grind`-mode step on every remaining verification condition. During generation, verification conditions are simplified with the theorems in the `vcgen_simp` simp set and by evaluating ground arithmetic expressions and checking decidable equalities. The clause `simp` `[h₁, h₂]` adds `h₁` and `h₂` as further rewrite rules, and setting `simp` to `false` disables the rewriting altogether. This keeps the intermediate goals in a normal form that the user chooses: for example, a sequence of state updates can fold into one constructor application, so that the goals do not grow with the number of updates. Simplified hypotheses also help `grind` to detect contradictory goals.

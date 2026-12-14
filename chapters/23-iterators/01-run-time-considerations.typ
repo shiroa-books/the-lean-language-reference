@@ -1,0 +1,6 @@
+#import "/book.typ": book-page, cross-link, lean-output, example-file, callout
+#show: book-page.with(title: "23.1. Run-Time Considerations")
+
+For many use cases, using iterators can give a performance benefit by avoiding allocating intermediate data structures. Without iterators, zipping a list with an array requires first converting one of them to the other type, allocating an intermediate structure, and then using the appropriate `zip` function. Using iterators, the intermediate structure can be avoided.
+
+When an iterator is consumed, the resulting computation should be thought of as a single loop, even if the iterator itself is built using combinators from a number of underlying iterators. One step of the loop may carry out multiple steps from the underlying iterators. In many cases, the Lean compiler can optimize iterator computations, removing the intermediate overhead, but this is not guaranteed. When profiling shows that significant time is taken by a tight loop that involves multiple sources of data, it can be necessary to inspect the compiler's IR to see whether the iterators' operations were fused. In particular, if the IR contains many pattern matches over steps, then it can be a sign of a failure to inline or specialize. If this is the case, it may be necessary to write a tail-recursive function by hand rather than using the higher-level API.
